@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -1118,6 +1120,13 @@ func (d *PodmanDeployer) getEnvParamsForComponent(ctx context.Context, podSpec *
 
 		pciAddressStr := joinPCIAddresses(allocatedAddresses)
 		env[containerName][string(constants.PCIAddressKey)] = pciAddressStr
+
+		// Attach only the allocated card's VFIO group so pods don't contend for the same card.
+		group, err := os.Readlink("/sys/bus/pci/devices/" + strings.TrimSpace(allocatedAddresses[0]) + "/iommu_group")
+		if err != nil {
+			return env, fmt.Errorf("failed to resolve VFIO group for container %s: %w", containerName, err)
+		}
+		env[containerName]["AIU_VFIO_GROUP"] = filepath.Base(group)
 
 		logger.DebugfCtx(ctx, "Allocated %d Spyre cards to container '%s' in pod '%s': %s\n",
 			spyreCount, containerName, podSpec.Name, pciAddressStr)
