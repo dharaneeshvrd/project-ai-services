@@ -1122,7 +1122,7 @@ func (d *PodmanDeployer) getEnvParamsForComponent(ctx context.Context, podSpec *
 		env[containerName][string(constants.PCIAddressKey)] = pciAddressStr
 
 		// Attach only the allocated card's VFIO group so pods don't contend for the same card.
-		group, err := os.Readlink("/sys/bus/pci/devices/" + allocatedAddresses[0] + "/iommu_group")
+		group, err := os.Readlink("/sys/bus/pci/devices/" + strings.TrimSpace(allocatedAddresses[0]) + "/iommu_group")
 		if err != nil {
 			return env, fmt.Errorf("failed to resolve VFIO group for container %s: %w", containerName, err)
 		}
