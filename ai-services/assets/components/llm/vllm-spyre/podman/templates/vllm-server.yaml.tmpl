@@ -78,7 +78,8 @@ spec:
         {{- end }}
       resources:
         requests:
-          podman.io/device=/dev/vfio: 1
+          podman.io/device=/dev/vfio/{{ .env.llm.AIU_VFIO_GROUP }}: 1
+          podman.io/device=/dev/vfio/vfio: 1
           memory: "150Gi"
         limits:
           memory: "150Gi"
