@@ -115,7 +115,7 @@ def test_run_writes_a_complete_forecaster_that_answers_like_autogluon(volumes, t
         assert outputs["prediction"].shape == (len(df), 1)
 
 
-@pytest.mark.parametrize("algorithm", ["GBM", "CAT"])
+@pytest.mark.parametrize("algorithm", ["GBM", "CAT", "XGB"])
 def test_exported_graph_matches_autogluon_including_nulls_and_unseen_categories(volumes, algorithm):
     from autogluon.features.generators import IdentityFeatureGenerator
     from autogluon.tabular import TabularPredictor
@@ -124,7 +124,7 @@ def test_exported_graph_matches_autogluon_including_nulls_and_unseen_categories(
 
     assert algorithm in EXPORTABLE_HYPERPARAMETERS
     try:  # LightGBM needs the OpenMP runtime (libgomp, or libomp on macOS), and AutoGluon skips it silently without.
-        __import__({"GBM": "lightgbm", "CAT": "catboost"}[algorithm])
+        __import__({"GBM": "lightgbm", "CAT": "catboost", "XGB": "xgboost"}[algorithm])
     except (ImportError, OSError) as exc:
         pytest.skip(f"{algorithm} cannot be imported here: {exc}")
 

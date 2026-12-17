@@ -12,15 +12,14 @@ mapepire-python==2.0.0
 pyarrow>=26.0.1
 pandas>=2.0.0
 
-# AutoGluon ML Training. Only LightGBM and CatBoost are trained (training/onnx_export.py), so
-# XGBoost is not needed.
+# AutoGluon ML Training. Only LightGBM, CatBoost and XGBoost are trained (training/onnx_export.py).
 scipy>=1.11.0
 scikit-learn>=1.3.0
 lightgbm>=4.0.0
 # 1.2.8 allows numpy 2.x, which pyarrow 26 needs. The image builds the ppc64le wheel in Containerfile.
 catboost==1.2.8
 numpy==2.4.4
-autogluon.tabular[lightgbm,catboost]>=1.6.4
+autogluon.tabular[lightgbm,catboost,xgboost]>=1.6.4
 
 # ONNX export of the trained model (training/onnx_export.py). onnxruntime is used by the tests
 # to check the exported graph.

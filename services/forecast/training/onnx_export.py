@@ -1,10 +1,10 @@
 """
 Export the AutoGluon model to ONNX and describe it to Triton.
 
-Only LightGBM and CatBoost are trained (``EXPORTABLE_HYPERPARAMETERS``), so the model
-AutoGluon picks can always be exported. XGBoost is left out on purpose: AutoGluon feeds
-it a sparse matrix, which makes XGBoost read 0 as missing, and the ONNX graph does not
-reproduce that, so its predictions would differ from AutoGluon's.
+Only LightGBM, CatBoost and XGBoost are trained (``EXPORTABLE_HYPERPARAMETERS``), so the model
+AutoGluon picks can always be exported. AutoGluon feeds XGBoost a sparse matrix, which makes
+XGBoost read 0 as missing. The converted trees do not do that, so the graph turns every 0 into
+NaN in front of them (``_convert_xgboost``).
 
 The graph takes one STRING tensor per input column and returns:
   classification  ``prediction`` (STRING, the class value) and ``probabilities`` (FLOAT)
@@ -71,9 +71,33 @@ def _convert_catboost(model, n_features: int) -> onnx.ModelProto:
     return onnx_model
 
 
+def _convert_xgboost(model, n_features: int) -> onnx.ModelProto:
+    from onnxmltools import convert_xgboost
+    from onnxmltools.convert.common.data_types import FloatTensorType
+
+    onnx_model = convert_xgboost(
+        model, initial_types=[(_TREE_FEATURES, FloatTensorType([None, n_features]))]
+    )
+    graph = onnx_model.graph
+    # AutoGluon trained on a sparse matrix, where XGBoost reads 0 as missing (see the module docstring).
+    _rename(graph, _TREE_FEATURES, "_xgb_dense")
+    zero_to_nan = [
+        helper.make_node("Constant", [], ["_xgb_zero"], value=helper.make_tensor("v", TensorProto.FLOAT, [], [0.0])),
+        helper.make_node(
+            "Constant", [], ["_xgb_nan"], value=helper.make_tensor("v", TensorProto.FLOAT, [], [float("nan")])
+        ),
+        helper.make_node("Equal", [_TREE_FEATURES, "_xgb_zero"], ["_xgb_is_zero"]),
+        helper.make_node("Where", ["_xgb_is_zero", "_xgb_nan", _TREE_FEATURES], ["_xgb_dense"]),
+    ]
+    trees = list(graph.node)
+    del graph.node[:]
+    graph.node.extend(zero_to_nan + trees)
+    return onnx_model
+
+
 # AutoGluon's key of an algorithm -> its converter. The converter takes what the AutoGluon
 # model wraps and the number of features, and returns a graph with one input.
-_CONVERTERS = {"GBM": _convert_lightgbm, "CAT": _convert_catboost}
+_CONVERTERS = {"GBM": _convert_lightgbm, "CAT": _convert_catboost, "XGB": _convert_xgboost}
 EXPORTABLE_HYPERPARAMETERS = {key: {} for key in _CONVERTERS}
 
 
